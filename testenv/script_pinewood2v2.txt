@@ -6,7 +6,7 @@
   hostip=127.0.0.1;
   hostport=0;
   myplayername=Tester;
-  startpostype=0;
+  startpostype=2;
   [player0]
   {
     name=Tester;
@@ -58,10 +58,18 @@
   [allyteam0]
   {
     numallies=0;
+    startrectleft=0;
+    startrectright=0.45;
+    startrecttop=0;
+    startrectbottom=1;
   }
   [allyteam1]
   {
     numallies=0;
+    startrectleft=0.55;
+    startrectright=1;
+    startrecttop=0;
+    startrectbottom=1;
   }
   [modoptions]
   {

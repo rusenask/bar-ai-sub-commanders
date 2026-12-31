@@ -421,7 +421,9 @@ scripts/map_render.py "/path/to/BAR/maps/pinewood_derby_v1.sd7" out/
   the engine loads them in order and stops at the first missing one (`GameSetup.cpp`,
   `LoadStartPositionsFromMap`): Pinewood defines two, so a 3-team game leaves team 3 unplaced at the
   (0,0) corner — a short walk from start 0, which is how one BARb spawned in our base in the 2v2
-  duel.
+  duel. Team games want `startpostype=2` (choose-in-game) plus per-allyteam `startrect*` boxes —
+  what remote/autohost starts select: BAR's `game_initial_spawn.lua` then guesses each team a spot
+  inside its box (`GuessStartSpot`). `testenv/script_pinewood2v2.txt` does both (left vs right).
 
 Other widgets can drive sub-commanders through `WG.SubCommanders`: `list()`, `get(id)`, `economy()`,
 `enemyIntel()`, `buildOptions(id)`, `structures(id, kind, blockingOnly)`,
