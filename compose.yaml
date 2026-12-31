@@ -23,7 +23,7 @@ services:
     volumes:
       # edit the agent/prompt without rebuilding: make restart
       - ./strategist:/app/strategist:ro
-      - ${BAR_FILES:-${HOME}/Library/Application Support/Beyond-All-Reason-mac/LuaUI/Config/scbridge}:/bar-files
+      - ${BAR_FILES:-${HOME}/.local/state/Beyond All Reason/LuaUI/Config/scbridge}:/bar-files
       # learned doctrine per matchup (internal/learn): sent to each game; real results are recorded in it
       - ./learn:/app/learn
       # the widget's caught Lua errors (logs/widget-errors.jsonl, sc_guard.lua): make errors

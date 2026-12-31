@@ -1,4 +1,4 @@
-BAR_DIR ?= $(HOME)/Library/Application Support/Beyond-All-Reason-mac
+BAR_DIR ?= $(HOME)/.local/state/Beyond All Reason
 MODEL ?= node06/glm-5.3-flash
 BAR_REF ?= 8247b61
 

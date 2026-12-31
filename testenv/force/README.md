@@ -24,13 +24,13 @@ the Lightning experiment upload. Widget errors are flagged the same way (`WIDGET
 
 `~/bar-sim/` on force:
 
-- `engine/`: the Linux engine of the version BAR uses (`spring --version` in the Mac app):
+- `engine/`: the Linux engine of the version BAR uses (`Spring Engine Version` in `infolog.txt`):
   `curl -LO https://github.com/beyond-all-reason/RecoilEngine/releases/download/<ver>/recoil_<ver>_amd64-linux.7z`,
   `7z x -oengine recoil_<ver>_amd64-linux.7z` (apt `7zip`). It contains `spring-headless` and BARbarian.
 - `data/`: the game version our script pins (`gametype=` in `testenv/script_vsai.txt`) and the maps, copied
-  from the Mac install: the version's `.sdp` (look it up by name in `rapid/.../byar/versions.gz`), the pool
+  from the local install: the version's `.sdp` (look it up by name in `rapid/.../byar/versions.gz`), the pool
   files it lists, `rapid/`, and `maps/<map>.sd7`. A python snippet that lists them is in the git history of
-  this file's first commit message; `rsync -a --files-from=list ~/Library/Application\ Support/Beyond-All-Reason-mac/ force:bar-sim/data/`.
+  this file's first commit message; `rsync -a --files-from=list ~/.local/state/Beyond\\ All\\ Reason/ force:bar-sim/data/`.
 - `run_game.sh`: copied by force-batch.sh on every run.
 
 The harness is copied with `setmaxspeed 20` raised to 1000 (nothing renders, so the game runs as fast as
@@ -48,7 +48,7 @@ go run ./cmd/gamereport -micro testenv/data/pro   # per-kind unit behaviour and 
 ```
 
 Maps download on force; game versions don't (the rapid streamer answers force with an HTTP error), so
-fetch them on the Mac (`pr-downloader --download-game "<version>"` with the PRD_* variables in
+fetch them on the local install (`pr-downloader --download-game "<version>"` with the PRD_* variables in
 pro_replays.py) and copy them with `testenv/force/sync_games.py` and rsync. A replay whose game or map is
 missing logs "no data (... Dependent archive ...)".
 

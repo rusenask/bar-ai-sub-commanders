@@ -17,7 +17,7 @@ import re
 import sys
 from datetime import datetime, timedelta, timezone
 
-INFOLOG = os.path.expanduser("~/Library/Application Support/Beyond-All-Reason-mac/infolog.txt")
+INFOLOG = os.environ.get("BAR_INFOLOG", os.path.expanduser("~/.local/state/Beyond All Reason/infolog.txt"))
 CAUGHT = re.compile(r"Sub-Commanders ERROR \((?P<where>[^,]+), (?P<count>\d+)x\): (?P<msg>.*)")
 UNCAUGHT = re.compile(r"Error in (?P<where>\w+)\(\): (?P<msg>.*(gui_subcommanders|sc_[a-z]+\.lua).*)")
 

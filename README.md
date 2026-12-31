@@ -47,9 +47,8 @@ Prompts are built so each session's prefix stays stable, and turns mostly hit th
 
 ## Requirements
 
-- Beyond All Reason. Developed and tested on macOS with the
-  [RecoilEngine Apple Silicon port](https://github.com/benbreen/RecoilEngine-AppleSilicon) (engine 2026.07.04);
-  the widgets are plain BAR user widgets, so other platforms should work too.
+- Beyond All Reason. Developed and tested on Linux (the launcher's engine install under
+  `~/.local/state/Beyond All Reason`); the widgets are plain BAR user widgets, so other platforms work too.
 - User widgets that give unit orders must be allowed in the game. That is the default; a lobby host can
   switch "unit control widgets" off, in which case the panel says so.
 - For the AI strategist: Docker, or Go 1.26 + opencode. Plus an API key for an OpenAI-compatible endpoint
@@ -60,7 +59,7 @@ Prompts are built so each session's prefix stays stable, and turns mostly hit th
 ```sh
 git clone https://github.com/rusenask/bar-ai-sub-commanders
 cd bar-ai-sub-commanders
-make install          # macOS Apple Silicon port; elsewhere: make install BAR_DIR="/path/to/BAR/data"
+make install          # Linux BAR data folder (~/.local/state/Beyond All Reason); elsewhere: make install BAR_DIR="/path/to/BAR/data"
 ```
 
 `make install` copies the two files from `widget/LuaUI/Widgets/` into `<BAR data folder>/LuaUI/Widgets/`
@@ -134,7 +133,7 @@ Intelligence and the Air Force, gives each standing orders and adds labs when me
 mid-game it takes over what you have. `/luaui autopilot ai` turns the AI strategist on for its
 sub-commanders, `/luaui autopilot rules` off.
 
-To play **against** sub-commanders on your machine (macOS):
+To play **against** sub-commanders on your machine (Linux):
 
 ```sh
 make up install       # once: bridges (yours on 7878, the bot's on 7879) and the widgets
@@ -267,7 +266,7 @@ sending anything.
 
 **Newer BAR versions** (game version test-31614 and later) take network sockets away from user widgets.
 The AI link then goes through files in `LuaUI/Config/scbridge/` instead; `compose.yaml` mounts that
-folder into the bridge (`BAR_FILES` overrides the path, default the macOS BAR data folder). Set
+folder into the bridge (`BAR_FILES` overrides the path, default the BAR data folder). Set
 `SubCommandersBridgeFiles = 1` in `springsettings.cfg` to use the files on a BAR that still has sockets.
 
 Each sub-commander only accepts tool calls while its own review is running, and only while the AI is on.
@@ -349,7 +348,8 @@ tasks: `DECIDER_ROUTES=fight=http://host:8011,unit=http://host:8012,turret=http:
   `sc_doctrine` (tuning as data), `sc_threatmap` (world model), `sc_pathing`, `sc_squads`,
   `sc_production`, `sc_autozones`; tests in `widget/tests/`. Tune numbers in `sc_doctrine.lua` and
   measure with an A/B batch.
-- `make test-game SCENARIO=multi` (macOS) launches an isolated windowed skirmish: separate write dir
+- `make test-game SCENARIO=multi` launches an isolated skirmish (a small window when there's a display,
+  headless otherwise — `HEADLESS=1`/`HEADLESS=0` forces it): separate write dir
   `testenv/`, your BAR content read-only. `testenv/LuaUI/Widgets/zz_sctest.lua` drives the scenario
   (`eco`, `multi`, `ui`, `lanes`, `factory`, `ai`, `vsai`) and writes `testenv/sctest_out.txt` and
   screenshots; the full engine log is `testenv/run.log`. Test games talk to a separate bridge on port 17878:

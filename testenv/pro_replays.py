@@ -30,8 +30,9 @@ except ImportError:  # Linux: the system's CA certificates
 API = "https://api.bar-rts.com/replays"
 STORAGE = "https://storage.uk.cloud.ovh.net/v1/AUTH_10286efc0d334efd917d476d7183232e/BAR/demos"
 ENGINE = "2026.07.04"
-PRD = os.environ.get("BAR_PRD", "/Applications/BAR Launcher.app/Contents/MacOS/pr-downloader")
-BAR = Path(os.environ.get("BAR_DATA", Path.home() / "Library/Application Support/Beyond-All-Reason-mac"))
+STATE = Path.home() / ".local/state/Beyond All Reason"
+PRD = os.environ.get("BAR_PRD", str(max(STATE.glob("engine/*/pr-downloader"), default=STATE / "pr-downloader")))
+BAR = Path(os.environ.get("BAR_DATA", STATE))
 OUT = None  # set in main: BAR_DEMOS, else demos/pro for duels and demos/<preset> otherwise
 CTX = ssl.create_default_context(cafile=certifi.where()) if certifi else ssl.create_default_context()
 
