@@ -47,9 +47,8 @@ Prompts are built so each session's prefix stays stable, and turns mostly hit th
 
 ## Requirements
 
-- Beyond All Reason. Developed and tested on macOS with the
-  [RecoilEngine Apple Silicon port](https://github.com/benbreen/RecoilEngine-AppleSilicon) (engine 2026.07.04);
-  the widgets are plain BAR user widgets, so other platforms should work too.
+- Beyond All Reason. Developed and tested on Linux (the launcher's engine install under
+  `~/.local/state/Beyond All Reason`); the widgets are plain BAR user widgets, so other platforms work too.
 - User widgets that give unit orders must be allowed in the game. That is the default; a lobby host can
   switch "unit control widgets" off, in which case the panel says so.
 - For the AI strategist: Docker, or Go 1.26 + opencode. Plus an API key for an OpenAI-compatible endpoint
@@ -60,7 +59,7 @@ Prompts are built so each session's prefix stays stable, and turns mostly hit th
 ```sh
 git clone https://github.com/rusenask/bar-ai-sub-commanders
 cd bar-ai-sub-commanders
-make install          # macOS Apple Silicon port; elsewhere: make install BAR_DIR="/path/to/BAR/data"
+make install          # Linux BAR data folder (~/.local/state/Beyond All Reason); elsewhere: make install BAR_DIR="/path/to/BAR/data"
 ```
 
 `make install` copies the two files from `widget/LuaUI/Widgets/` into `<BAR data folder>/LuaUI/Widgets/`
@@ -134,7 +133,7 @@ Intelligence and the Air Force, gives each standing orders and adds labs when me
 mid-game it takes over what you have. `/luaui autopilot ai` turns the AI strategist on for its
 sub-commanders, `/luaui autopilot rules` off.
 
-To play **against** sub-commanders on your machine (macOS):
+To play **against** sub-commanders on your machine (Linux):
 
 ```sh
 make up install       # once: bridges (yours on 7878, the bot's on 7879) and the widgets
@@ -267,7 +266,7 @@ sending anything.
 
 **Newer BAR versions** (game version test-31614 and later) take network sockets away from user widgets.
 The AI link then goes through files in `LuaUI/Config/scbridge/` instead; `compose.yaml` mounts that
-folder into the bridge (`BAR_FILES` overrides the path, default the macOS BAR data folder). Set
+folder into the bridge (`BAR_FILES` overrides the path, default the BAR data folder). Set
 `SubCommandersBridgeFiles = 1` in `springsettings.cfg` to use the files on a BAR that still has sockets.
 
 Each sub-commander only accepts tool calls while its own review is running, and only while the AI is on.
@@ -349,7 +348,8 @@ tasks: `DECIDER_ROUTES=fight=http://host:8011,unit=http://host:8012,turret=http:
   `sc_doctrine` (tuning as data), `sc_threatmap` (world model), `sc_pathing`, `sc_squads`,
   `sc_production`, `sc_autozones`; tests in `widget/tests/`. Tune numbers in `sc_doctrine.lua` and
   measure with an A/B batch.
-- `make test-game SCENARIO=multi` (macOS) launches an isolated windowed skirmish: separate write dir
+- `make test-game SCENARIO=multi` launches an isolated skirmish (a small window when there's a display,
+  headless otherwise — `HEADLESS=1`/`HEADLESS=0` forces it): separate write dir
   `testenv/`, your BAR content read-only. `testenv/LuaUI/Widgets/zz_sctest.lua` drives the scenario
   (`eco`, `multi`, `ui`, `lanes`, `factory`, `ai`, `vsai`) and writes `testenv/sctest_out.txt` and
   screenshots; the full engine log is `testenv/run.log`. Test games talk to a separate bridge on port 17878:
@@ -374,7 +374,9 @@ tasks: `DECIDER_ROUTES=fight=http://host:8011,unit=http://host:8012,turret=http:
 
 - `make report` (the latest batch; `BATCH=<dir or log>` for others) runs `cmd/gamereport`: results, economy
   pace against strong players' 1v1s (quartiles per minute), losses by kind, the sub-commanders' recurring
-  problems and a ranked list of findings. `make compare ARMS="<dir A> <dir B>"` puts A/B arms side by side.
+  problems and a ranked list of findings. `make debrief` prints a short player-facing note from the same
+  games (results, what cost the most, what to try next). `make compare ARMS="<dir A> <dir B>"` puts A/B
+  arms side by side.
 - The harness logs per-minute `eco` lines and every unit `lost` / `killed` in the same terms as the replay
   data logger, so our games and strong players' games compare directly.
 - Strong players' games: `testenv/pro_replays.py` downloads rated 1v1 replays from BAR's public archive and
@@ -386,6 +388,44 @@ tasks: `DECIDER_ROUTES=fight=http://host:8011,unit=http://host:8012,turret=http:
   memory is [docs/research/lessons.md](docs/research/lessons.md) plus
   [docs/research/test-games.md](docs/research/test-games.md).
 - `make ref` checks out BAR's Lua source at the installed version into `ref/` for API lookups.
+
+### Looking at a map offline
+
+A BAR map is a `.sd7` (7z archive): `maps/<name>.smf` (terrain, metal, features), `mapinfo.lua`
+(starts, weather), tiles and models — all readable without launching the game. Tools: `7z`, and
+`scripts/map_render.py` (python3 + numpy + Pillow, `pip install numpy pillow`), which writes
+`height.png`, `pathing.png` and `metal.png` (starts white, geo vents orange, trees green):
+
+```sh
+scripts/map_render.py "/path/to/BAR/maps/pinewood_derby_v1.sd7" out/
+```
+
+- **Height / pathing**: the SMF header (engine `rts/Map/SMF/SMFFormat.h`) gives `mapx`×`mapy`
+  squares of `squareSize` (8) elmos, `minHeight`/`maxHeight` and `heightmapPtr` — a
+  `(mapx+1)×(mapy+1)` grid of little-endian `uint16`. The engine converts it
+  (`rts/Map/SMF/SMFReadMap.cpp`, `ReadHeightmap`):
+
+  ```
+  height (elmos) = minHeight + raw × (maxHeight − minHeight) / 65536
+  ```
+
+  Sea level is 0, so negative is water. The renderer estimates pathing from the slope (gradient at
+  8-elmo spacing: <0.35 flat for everything, <0.7 kbot-only, steeper impassable) plus water; the
+  real pathing grid is computed by the engine at load time.
+- **Metal**: `metalmapPtr` — `(mapx/2)×(mapy/2)` ore bytes, non-zero = metal; `mapinfo.lua` has
+  `maxMetal` and `extractorRadius`.
+- **Features**: `featurePtr` — type-name strings, then `{type, x, y, z, ...}` records: trees and
+  `GeoVent`s, the buildable geo spots.
+- **Water, wind, weather**: `mapinfo.lua` — `atmosphere.minWind`/`maxWind`, `tidalStrength`,
+  `gravity`, `maphardness`, water `damage`. Pinewood Derby: wind 2–15, tidal 20, gravity 100,
+  water damage 0, maxMetal 0.69, extractorRadius 90, 12.3% of cells under water.
+- **Starts**: `mapinfo.lua` `teams = { [0] = {startPos = ...}, ... }`. With `startpostype=0` (fixed)
+  the engine loads them in order and stops at the first missing one (`GameSetup.cpp`,
+  `LoadStartPositionsFromMap`): Pinewood defines two, so a 3-team game leaves team 3 unplaced at the
+  (0,0) corner — a short walk from start 0, which is how one BARb spawned in our base in the 2v2
+  duel. Team games want `startpostype=2` (choose-in-game) plus per-allyteam `startrect*` boxes —
+  what remote/autohost starts select: BAR's `game_initial_spawn.lua` then guesses each team a spot
+  inside its box (`GuessStartSpot`). `testenv/script_pinewood2v2.txt` does both (left vs right).
 
 Other widgets can drive sub-commanders through `WG.SubCommanders`: `list()`, `get(id)`, `economy()`,
 `enemyIntel()`, `buildOptions(id)`, `structures(id, kind, blockingOnly)`,

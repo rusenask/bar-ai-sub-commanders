@@ -1,16 +1,16 @@
-"""List the files of BAR game versions in the Mac install, for rsync --files-from to the force host.
+"""List the files of BAR game versions in the local install, for rsync --files-from to the force host.
 
 usage: python3 testenv/force/sync_games.py "Beyond All Reason test-31604-de18957" ... > /tmp/files.txt
-       rsync -a --files-from=/tmp/files.txt ~/Library/Application\\ Support/Beyond-All-Reason-mac/ force:bar-sim/data/
+       rsync -a --files-from=/tmp/files.txt ~/.local/state/Beyond\\ All\\ Reason/ force:bar-sim/data/
 
 The rapid streamer refuses game downloads from force (HTTP error), maps download there fine; game
-versions come from the Mac (fetch them there first with pr-downloader or by playing a replay).
+versions come from the local install (fetch them there first with pr-downloader or by playing a replay).
 """
 import gzip
 import sys
 from pathlib import Path
 
-BAR = Path.home() / "Library/Application Support/Beyond-All-Reason-mac"
+BAR = Path.home() / ".local/state/Beyond All Reason"
 versions = gzip.open(BAR / "rapid/repos-cdn.beyondallreason.dev/byar/versions.gz").read().decode()
 by_name = {}
 for line in versions.splitlines():
@@ -23,7 +23,7 @@ for name in sys.argv[1:]:
     h = by_name.get(name)
     sdp = BAR / f"packages/{h}.sdp" if h else None
     if not sdp or not sdp.exists():
-        print(f"missing on the Mac: {name}", file=sys.stderr)
+        print(f"missing in the local install: {name}", file=sys.stderr)
         continue
     print(f"packages/{h}.sdp")
     data = gzip.open(sdp).read()

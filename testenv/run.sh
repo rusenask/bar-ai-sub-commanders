@@ -12,12 +12,23 @@ if [ -n "$WORKER" ]; then
 	W="$T/workers/$WORKER"
 	[ -d "$W" ] || "$T/worker.sh" "$WORKER" >/dev/null
 fi
-APP="/Applications/BAR Launcher.app/Contents"
-RES="$APP/Resources"
-BAR="$HOME/Library/Application Support/Beyond-All-Reason-mac"
-ICD="$RES/vulkan/icd.d/kosmickrisp_mesa_icd.aarch64.json"
-export EGL_PLATFORM=surfaceless VK_ICD_FILENAMES="$ICD" VK_DRIVER_FILES="$ICD" GALLIUM_DRIVER=zink \
-       MESA_LOADER_DRIVER_OVERRIDE=zink MESA_GL_VERSION_OVERRIDE=4.6 DYLD_FALLBACK_LIBRARY_PATH="$APP/Frameworks"
+# Linux BAR install: write dir with the data, engine/<version>/ with the engine (spring, spring-headless,
+# pr-downloader). BAR overrides both.
+BAR="${BAR:-$HOME/.local/state/Beyond All Reason}"
+ENG="$(ls -d "$BAR"/engine/*/ 2>/dev/null | sort | tail -1)"
+[ -n "$ENG" ] && [ -x "$ENG/spring" ] || { echo "run.sh: no engine in $BAR/engine (BAR=... to point elsewhere)" >&2; exit 1; }
+# HEADLESS=1 runs spring-headless instead of a window (no display needed); by default a game is headless
+# when there's no display to put a window on (SSH, server) and windowed on a desktop
+if [ -z "${HEADLESS+x}" ]; then
+	if [ -n "${DISPLAY:-}" ] || [ -n "${WAYLAND_DISPLAY:-}" ]; then HEADLESS=0; else HEADLESS=1; fi
+fi
+if [ "$HEADLESS" = 1 ]; then
+	ENGINE="$ENG/spring-headless"
+	WINDOW=
+else
+	ENGINE="$ENG/spring"
+	WINDOW="--window"
+fi
 # BAR from test-31614 lets widgets read only under LuaUI/ and write under LuaUI/Config/: the harness
 # reads its inputs there first and writes there when the root is refused; inputs go to both places
 rm -f "$W/infolog.txt" "$W/sctest_out.txt" "$W/LuaUI/Config/sctest_out.txt"
@@ -26,7 +37,7 @@ for f in sctest_scenario.txt sctest_speed.txt sctest_minutes.txt; do rm -f "$W/L
 [ -f "$W/springsettings.cfg" ] || cp "$T/springsettings.template.cfg" "$W/springsettings.cfg"
 # a small window, never fullscreen: BAR rewrites springsettings.cfg and can drop these, so set them each run
 setcfg() { # setcfg <key> <value>
-	if grep -q "^$1 = " "$W/springsettings.cfg"; then sed -i '' "s/^$1 = .*/$1 = $2/" "$W/springsettings.cfg"; else echo "$1 = $2" >> "$W/springsettings.cfg"; fi
+	if grep -q "^$1 = " "$W/springsettings.cfg"; then sed -i "s/^$1 = .*/$1 = $2/" "$W/springsettings.cfg"; else echo "$1 = $2" >> "$W/springsettings.cfg"; fi
 }
 setcfg Fullscreen 0
 setcfg WindowBorderless 0
@@ -67,7 +78,7 @@ cp "${WIDGET_SRC:-$T/../widget/LuaUI/Widgets}"/../Include/sc_*.lua "$W/LuaUI/Inc
 # the harness and the data logger (testenv/LuaUI/Widgets is their source)
 [ "$W" != "$T" ] && cp "$T"/LuaUI/Widgets/zz_*.lua "$W/LuaUI/Widgets/"
 # the autopilot scenario plays the team with the Sub-Commanders Autopilot widget (off by default)
-[ "$3" = autopilot ] && sed -i '' 's/enabled = false,/enabled = true,/' "$W/LuaUI/Widgets/gui_subcommanders_autopilot.lua"
+[ "$3" = autopilot ] && sed -i 's/enabled = false,/enabled = true,/' "$W/LuaUI/Widgets/gui_subcommanders_autopilot.lua"
 [ -n "$3" ] && echo "$3" > "$W/sctest_scenario.txt" && cp "$W/sctest_scenario.txt" "$W/LuaUI/Config/"
 # SPEED=10 runs the game that fast (as far as the machine keeps up); LOCKSTEP=1 pauses it while the
 # AI strategist is thinking, so it sees the game as often as at normal speed
@@ -110,13 +121,13 @@ STALL="${STALL:-$([ "${LOCKSTEP:-0}" = 1 ] && echo 600 || echo 120)}"
 LOCK="$T/.launch.lock"
 while ! mkdir "$LOCK" 2>/dev/null; do
 	# a lock left by a killed run.sh
-	[ $(( $(date +%s) - $(stat -f %m "$LOCK" 2>/dev/null || date +%s) )) -gt 60 ] && rmdir "$LOCK" 2>/dev/null
+	[ $(( $(date +%s) - $(stat -c %Y "$LOCK" 2>/dev/null || date +%s) )) -gt 60 ] && rmdir "$LOCK" 2>/dev/null
 	sleep 1
 done
 ( sleep "${LAUNCH_GAP:-8}"; rmdir "$LOCK" 2>/dev/null ) &
 # at lower priority (NICE, default 10): the machine stays usable for other work while tests run
-SPRING_DATADIR="$RES:$BAR" BAR_INFOLOG="$W/infolog.txt" nice -n "${NICE:-10}" perl -e 'alarm shift; exec @ARGV' "$LIMIT" \
-	"$APP/MacOS/spring" --window ${SPRING_ARGS:-} --write-dir "$W" "$SCRIPT" > "$W/run.log" 2>&1 &
+SPRING_DATADIR="$ENG:$BAR" BAR_INFOLOG="$W/infolog.txt" nice -n "${NICE:-10}" perl -e 'alarm shift; exec @ARGV' "$LIMIT" \
+	"$ENGINE" $WINDOW ${SPRING_ARGS:-} --write-dir "$W" "$SCRIPT" > "$W/run.log" 2>&1 &
 pid=$!
 # watchdog: the harness writes a line at least every 30 game seconds; nothing new for STALL seconds
 # (once the game has started) means it hung
@@ -133,7 +144,7 @@ while kill -0 "$pid" 2>/dev/null; do
 		break
 	fi
 	if [ -f "$W/sctest_out.txt" ]; then
-		age=$(( $(date +%s) - $(stat -L -f %m "$W/sctest_out.txt") ))
+		age=$(( $(date +%s) - $(stat -L -c %Y "$W/sctest_out.txt") ))
 		if [ "$age" -gt "$STALL" ]; then
 			echo "stalled: no harness output for ${age}s" >> "$W/run.log"
 			kill "$pid" 2>/dev/null

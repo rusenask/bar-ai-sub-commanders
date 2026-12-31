@@ -1,0 +1,111 @@
+wishlist.txt — ideas, not commitments. What's decided lives in DECISIONS.md; this is what's
+tempting. Order = how much we'd use it. "How" = the shortest honest path from what exists.
+
+===============================================================================
+TUTORING — the system as a coach, not just a co-pilot
+===============================================================================
+The read: this already watches everything a coach watches (your economy, zones, army,
+enemy intel, minute-by-minute logs) and has a model that explains itself. The step from
+"plays with you" to "teaches you" is mostly choosing to talk about *your* units instead
+of its own.
+
+1. Post-game debrief in plain words.
+   `make report` already ranks findings from a log ("you out-produced them but lost
+   three armies at minute 14 crossing the middle with no radar"). Turn that into a
+   short message addressed to the player — console lines or a markdown note per game.
+   How: gamereport findings -> one prompt pass -> /luaui echo or a file next to the
+   batch; reuse the prompt style of strategist/prompts/subcommander.md.
+   FIRST CUT (Deep, 2026-12-31): `make debrief` / `gamereport -debrief` prints the
+   deterministic version (results, top findings, one thing to try next, from
+   gamereport findings). Still open: one model pass for wording, /luaui echo, and
+   writing a note per game next to the batch.
+
+2. In-game coach mode (opt-in panel toggle).
+   The strategist already messages you via tell_player (rate-limited). A `coach` mode
+   watches the *player's* units the way it watches its own: idle commander, mexes
+   outside radar, army sitting while the enemy expands, third lab before anti-air.
+   How: a small widget on the same threat/intel maps + a rules table first, model
+   only for wording; start with 5 nudges, not 50.
+
+3. Drills, not just games.
+   testenv/battles are already isolated engagements with an instant verdict (the battle
+   harness prints RESULT). Expose them as practice: "hold this push", "trade raiders
+   efficiently", "snipe the commander" with a score, replayable until the number moves.
+   How: a /luaui drill picker that writes sctest_battle.txt into a sandbox write dir
+   and runs testenv/run.sh SCENARIO=battle — the pieces all exist.
+
+4. Replay lessons from the pros.
+   The strong-players benchmark already downloads and plays rated 1v1s
+   (testenv/pro_replays.py). Pull two or three moments from a game the player lost and
+   diff their build/position against the pro's in the same window.
+   How: gamereport -timeline on both games, prompt pass over the diff, same debrief
+   channel as (1).
+
+5. Panel help overlay.
+   The panel has a lot of knobs (posture, autonomy, focus, commander modes, zones) and
+   the fastest tutoring is one line at the point of confusion. A `?` mode that explains
+   the hovered control in-place, generated from the same text as MANUAL.md section 2.
+   How: static Lua strings, no model, an afternoon of work.
+
+===============================================================================
+MEASUREMENT — make the numbers trustworthy
+===============================================================================
+
+6. Two harnesses, one game (design note in DECISIONS.md).
+   Mirror self-play for doctrine A/Bs without BARbarian variance. Needs a two-player
+   script + one line in zz_sctest.lua (enemy = first non-allied team, not team 1).
+
+7. Balance ladders instead of single-map arms.
+   A doctrine "win" on All That Simmers may be a map quirk. Rotate maps per paired arm
+   (pinewood 6144x3072 wide, altair open, comet...) so compare has to hold on two or
+   three. How: batch.sh MAP= per pair, compare already pairs arms; add the map to
+   meta.txt as an arm dimension.
+
+8. Nightly headless batch.
+   HEADLESS=1 works locally now; a nightly run on a spare box keeps
+   docs/research/test-games.md honest after every merge instead of when someone
+   remembers. How: cron + testenv/force-batch.sh (or a local runner) + track.py
+   upload; start with 6 duelrules games, label nightly.
+
+9. make doctor.
+   The fresh-machine checklist in DECISIONS.md is five steps a script could do:
+   engine present, pinned game sdp present, map present, .env + key, bridge reachable,
+   lint/test green. One command, clear PASS/FAIL lines. Compresses onboarding to
+   "make doctor && make test-game".
+
+===============================================================================
+SYSTEM IMPROVEMENTS — small, real, mostly defensive
+===============================================================================
+
+10. Startpos guardrail in run.sh.
+    A 3-team game on a 2-start map silently strands a team at (0,0) (we lost an hour
+    to this). Parse mapinfo teams vs the script's team count before launching and fail
+    like the no-engine check does. Cheap regex, big saving.
+
+11. Screenshot evidence in reports.
+    Windowed test games could attach their screenshots to batch report.md so a reviewer
+    sees the fight, not only numbers. How: harness already can save them; report.md
+    gains an images: section.
+
+12. Let the nightly report propose skill edits.
+    The improve skill already loops (measure -> find -> change -> A/B). Automate only
+    the propose step: findings -> a candidate diff against strategist/.agents/skills
+    or sc_doctrine.lua, human applies or rejects. Never auto-merge into the loop that
+    judges it.
+
+13. Decision model as a second opinion, not an order.
+    The decider already answers "which unit next" with calibrated probabilities. Show
+    its answer in the panel next to the rules' pick when they disagree, and log the
+    disagreement — free labels for the next model training round.
+
+===============================================================================
+CROSS-CUTTING
+===============================================================================
+
+14. Tutoring metrics. If we coach (1-3), measure it: do drills' scores improve over a
+    session, does the debrief's suggested fix show up in the next game's logs? Same
+    discipline as the A/B batches, applied to the human.
+
+15. Export a session. A player who enjoyed a game should be able to save the map picture,
+    timeline and debrief as one shareable file (html or md). map_render.py already
+    draws the map; gamereport has the timeline.

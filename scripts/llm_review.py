@@ -19,7 +19,7 @@ import ssl
 import sys
 import urllib.request
 
-try:  # macOS system Python has no CA certificates: uv run --with certifi
+try:  # a system Python may have no CA certificates: uv run --with certifi
     import certifi
     CTX = ssl.create_default_context(cafile=certifi.where())
 except ImportError:
