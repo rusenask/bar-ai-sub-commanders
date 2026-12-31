@@ -2,7 +2,7 @@ BAR_DIR ?= $(HOME)/.local/state/Beyond All Reason
 MODEL ?= node06/glm-5.3-flash
 BAR_REF ?= 8247b61
 
-.PHONY: build install run up down restart logs test-game test-batch test-bridge play-vs report compare track timeline benchmarks test-lua decider-deploy decider-eval ref lint errors
+.PHONY: build install run up down restart logs test-game test-batch test-bridge play-vs report debrief compare track timeline benchmarks test-lua decider-deploy decider-eval ref lint errors
 
 build:
 	go build -o bin/scbridge ./cmd/scbridge
@@ -56,6 +56,11 @@ play-vs:
 # analyse games: make report (the latest batch), make report BATCH=testenv/batch/<dir>, or a single log
 report:
 	go run ./cmd/gamereport $(or $(BATCH),testenv/batch/latest/)
+
+# short player-facing debrief from the same games as `make report`:
+# results, what cost the most, what to try next
+debrief:
+	go run ./cmd/gamereport -debrief $(or $(BATCH),testenv/batch/latest/)
 
 # one game minute by minute (economy, losses / kills by kind, decisions): make timeline GAME=<log> [JSON=1]
 timeline:

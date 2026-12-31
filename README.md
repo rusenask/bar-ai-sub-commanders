@@ -374,7 +374,9 @@ tasks: `DECIDER_ROUTES=fight=http://host:8011,unit=http://host:8012,turret=http:
 
 - `make report` (the latest batch; `BATCH=<dir or log>` for others) runs `cmd/gamereport`: results, economy
   pace against strong players' 1v1s (quartiles per minute), losses by kind, the sub-commanders' recurring
-  problems and a ranked list of findings. `make compare ARMS="<dir A> <dir B>"` puts A/B arms side by side.
+  problems and a ranked list of findings. `make debrief` prints a short player-facing note from the same
+  games (results, what cost the most, what to try next). `make compare ARMS="<dir A> <dir B>"` puts A/B
+  arms side by side.
 - The harness logs per-minute `eco` lines and every unit `lost` / `killed` in the same terms as the replay
   data logger, so our games and strong players' games compare directly.
 - Strong players' games: `testenv/pro_replays.py` downloads rated 1v1 replays from BAR's public archive and

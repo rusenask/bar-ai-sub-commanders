@@ -15,6 +15,10 @@ of its own.
    short message addressed to the player — console lines or a markdown note per game.
    How: gamereport findings -> one prompt pass -> /luaui echo or a file next to the
    batch; reuse the prompt style of strategist/prompts/subcommander.md.
+   FIRST CUT (Deep, 2026-12-31): `make debrief` / `gamereport -debrief` prints the
+   deterministic version (results, top findings, one thing to try next, from
+   gamereport findings). Still open: one model pass for wording, /luaui echo, and
+   writing a note per game next to the batch.
 
 2. In-game coach mode (opt-in panel toggle).
    The strategist already messages you via tell_player (rate-limited). A `coach` mode

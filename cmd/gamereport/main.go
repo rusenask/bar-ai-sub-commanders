@@ -5,6 +5,7 @@
 //	gamereport -compare batch/A batch/B          # A/B arms side by side, one directory per arm
 //	gamereport -bench-from testenv/data/pro      # rebuild the strong players' benchmark from replay logs
 //	gamereport -json testenv/batch/latest        # the report as JSON (for agents); -compare -json too
+//	gamereport -debrief testenv/batch/latest     # short player-facing debrief: results, what cost the most, what to try next
 //	gamereport -micro testenv/data/pro [-json]   # how strong players' units move and shoot, by kind,
 //	                                             # and the D.micro.kinds doctrine that follows
 //	gamereport -roles testenv/data/team [-json]  # team games: what each player specialises in
@@ -36,6 +37,7 @@ func main() {
 	benchDesc := flag.String("bench-desc", "strong players' 1v1s (both rated 30+, BAR replays)", "benchmark description")
 	playbookOut := flag.String("playbook-out", "docs/research/pro-playbook.md", "with -bench-from: where to write what strong players build and when")
 	asJSON := flag.Bool("json", false, "print JSON (report, compare, timeline) instead of markdown / text")
+	debrief := flag.Bool("debrief", false, "print a short player-facing debrief (results, what cost the most, what to try next) instead of the full report")
 	battles := flag.Bool("battles", false, "the games are battles (scenario battle): efficiency per spec")
 	roles := flag.String("roles", "", "directory of data logger JSONL files of team games: players' roles by side size")
 	micro := flag.String("micro", "", "directory of data logger JSONL files: per-kind unit behaviour and doctrine")
@@ -178,6 +180,10 @@ func main() {
 	}
 	if *title == "" {
 		*title = "Games: " + strings.Join(flag.Args(), ", ")
+	}
+	if *debrief {
+		analysis.Debrief(os.Stdout, *title, games, bench)
+		return
 	}
 	if *asJSON {
 		printJSON(analysis.BuildReport(*title, games, bench))
