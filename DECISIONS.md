@@ -165,3 +165,27 @@ BAR=~/mybar make test-game
 - **Engine versions**: discovered under `engine/*/` (newest wins), so a launcher upgrade is picked up
   automatically; the *game* version stays pinned (decision 5) until someone deliberately moves `BAR_REF`
   and the scripts together.
+
+## On the table: two harnesses, one game (not built)
+
+**Idea.** Run `testenv/LuaUI/Widgets/zz_sctest.lua` on *both* opposing teams — two engine instances in
+one game, each with the light-touch delegating harness driving its own sub-commanders. Mirror self-play:
+identical drivers, so a win/loss is the rules engine and `sc_doctrine` talking, not a matchup quirk.
+
+**Why it's a note, not code (yet).** `play/vs.sh` already runs two instances (host + joiner) and the
+harness is already `myTeam`-relative (`Spring.GetMyTeamID()` everywhere), so the moving parts exist. What
+it buys — clean A/B of doctrine numbers without BARbarian variance — is real but overlaps the existing
+`SCENARIO=duel` arm (which measures against BARb's *style*; mirror play shares both sides' scripted
+habits). Defer until there's a doctrine question the current arms can't answer.
+
+**How, when it's built.**
+
+1. A two-player start script: player0/player1 on opposing teams with left/right `startrect` boxes
+   (copy the boxes from `testenv/script_pinewood2v2.txt`; `startpostype=2` + boxes is what team games
+   need anyway — see the map-offline section above).
+2. Both windows run zz_sctest (the joiner gets the harness widget instead of the autopilot), each with
+   its own write dir — both `sctest_out.txt`s come for free, one per side.
+3. One real fix: `zz_sctest.lua` line ~358 reads `Spring.GetTeamStartPosition(1)` (enemy = team 1).
+   The right-side harness would read its own start; it must become "the first non-allied team".
+4. Decide who prints `RESULT`: each harness can end the game on its own condition — both write their
+   own log, so no coordination needed beyond letting the loser's engine exit first.
