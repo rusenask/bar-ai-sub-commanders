@@ -387,6 +387,42 @@ tasks: `DECIDER_ROUTES=fight=http://host:8011,unit=http://host:8012,turret=http:
   [docs/research/test-games.md](docs/research/test-games.md).
 - `make ref` checks out BAR's Lua source at the installed version into `ref/` for API lookups.
 
+### Looking at a map offline
+
+A BAR map is a `.sd7` (7z archive): `maps/<name>.smf` (terrain, metal, features), `mapinfo.lua`
+(starts, weather), tiles and models — all readable without launching the game. Tools: `7z`, and
+`scripts/map_render.py` (python3 + numpy + Pillow, `pip install numpy pillow`), which writes
+`height.png`, `pathing.png` and `metal.png` (starts white, geo vents orange, trees green):
+
+```sh
+scripts/map_render.py "/path/to/BAR/maps/pinewood_derby_v1.sd7" out/
+```
+
+- **Height / pathing**: the SMF header (engine `rts/Map/SMF/SMFFormat.h`) gives `mapx`×`mapy`
+  squares of `squareSize` (8) elmos, `minHeight`/`maxHeight` and `heightmapPtr` — a
+  `(mapx+1)×(mapy+1)` grid of little-endian `uint16`. The engine converts it
+  (`rts/Map/SMF/SMFReadMap.cpp`, `ReadHeightmap`):
+
+  ```
+  height (elmos) = minHeight + raw × (maxHeight − minHeight) / 65536
+  ```
+
+  Sea level is 0, so negative is water. The renderer estimates pathing from the slope (gradient at
+  8-elmo spacing: <0.35 flat for everything, <0.7 kbot-only, steeper impassable) plus water; the
+  real pathing grid is computed by the engine at load time.
+- **Metal**: `metalmapPtr` — `(mapx/2)×(mapy/2)` ore bytes, non-zero = metal; `mapinfo.lua` has
+  `maxMetal` and `extractorRadius`.
+- **Features**: `featurePtr` — type-name strings, then `{type, x, y, z, ...}` records: trees and
+  `GeoVent`s, the buildable geo spots.
+- **Water, wind, weather**: `mapinfo.lua` — `atmosphere.minWind`/`maxWind`, `tidalStrength`,
+  `gravity`, `maphardness`, water `damage`. Pinewood Derby: wind 2–15, tidal 20, gravity 100,
+  water damage 0, maxMetal 0.69, extractorRadius 90, 12.3% of cells under water.
+- **Starts**: `mapinfo.lua` `teams = { [0] = {startPos = ...}, ... }`. With `startpostype=0` (fixed)
+  the engine loads them in order and stops at the first missing one (`GameSetup.cpp`,
+  `LoadStartPositionsFromMap`): Pinewood defines two, so a 3-team game leaves team 3 unplaced at the
+  (0,0) corner — a short walk from start 0, which is how one BARb spawned in our base in the 2v2
+  duel.
+
 Other widgets can drive sub-commanders through `WG.SubCommanders`: `list()`, `get(id)`, `economy()`,
 `enemyIntel()`, `buildOptions(id)`, `structures(id, kind, blockingOnly)`,
 `removeStructures(id, unitIDs)`, `mapView(id, view)`, `create(role, name)`, `remove(id)`, `assign(id, unitIDs)`,
