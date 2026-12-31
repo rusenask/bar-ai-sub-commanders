@@ -44,6 +44,7 @@ func run() error {
 		gameFiles   = flag.String("game-files", os.Getenv("SCBRIDGE_GAME_FILES"), "also serve the file transport in this directory (BAR's LuaUI/Config/scbridge: newer BAR versions take sockets away from widgets)")
 		mcpAddr     = flag.String("mcp-addr", "127.0.0.1:7879", "address of the MCP tool server (must match strategist/opencode.json)")
 		opencodeURL = flag.String("opencode-url", "", "use an already running `opencode serve` instead of starting one")
+		noOpenCode  = flag.Bool("no-opencode", false, "serve the game link and MCP tools only (for external MCP clients such as Antigravity/agy)")
 		opencodeBin = flag.String("opencode-bin", "opencode", "opencode binary")
 		port        = flag.Int("opencode-port", 4517, "port for the opencode server scbridge starts")
 		dir         = flag.String("strategist-dir", "strategist", "opencode project directory with the subcommander agent")
@@ -65,16 +66,23 @@ func run() error {
 	flag.Parse()
 
 	log := slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo}))
-	m, err := opencode.ParseModel(*model)
-	if err != nil {
-		return err
-	}
-	absDir, err := filepath.Abs(*dir)
-	if err != nil {
-		return err
-	}
-	if _, err := os.Stat(filepath.Join(absDir, "opencode.json")); err != nil {
-		return fmt.Errorf("strategist dir %s: %w (run from the repo root or pass -strategist-dir)", absDir, err)
+	var (
+		m      opencode.Model
+		absDir string
+		err    error
+	)
+	if !*noOpenCode {
+		m, err = opencode.ParseModel(*model)
+		if err != nil {
+			return err
+		}
+		absDir, err = filepath.Abs(*dir)
+		if err != nil {
+			return err
+		}
+		if _, err := os.Stat(filepath.Join(absDir, "opencode.json")); err != nil {
+			return fmt.Errorf("strategist dir %s: %w (run from the repo root or pass -strategist-dir)", absDir, err)
+		}
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -141,6 +149,9 @@ func run() error {
 		log.Info("decision models", "default", *deciderURL, "routes", *deciderRts)
 	}
 	guard := func(sub int) error {
+		if *noOpenCode {
+			return nil
+		}
 		if strat == nil {
 			return errors.New("strategist not ready")
 		}
@@ -171,6 +182,16 @@ func run() error {
 				log.Error("file transport", "err", err)
 			}
 		}()
+	}
+
+	if *noOpenCode {
+		log.Info("MCP-only mode ready (no opencode)", "mcp", "http://"+*mcpAddr+"/mcp", "game_addr", *gameAddr, "game_files", *gameFiles)
+		select {
+		case <-ctx.Done():
+			return nil
+		case err := <-errc:
+			return err
+		}
 	}
 
 	var oc *opencode.Client
