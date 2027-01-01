@@ -1917,3 +1917,31 @@ errors. Asks answered and handed over: mobile radars for Intelligence (Euclid / 
 the Economy's labs; Legion has no radar plane), tier 1 and tier 2 constructors; 1-3 radars alive at the
 end of a game (replacements: they follow the army and die). Shared factories weren't set (off unless the
 player or strategist shares). 2 sabotage EMPs. B also carries the d.sub fix (no Dionysus).
+
+## Pinewood Derby 2v2, spawn bug (2026-12-31, local headless, rules-only easy, `testenv/script_pinewood2v2.txt`)
+
+One 2v2 on Pinewood Derby (us + rules sub-commanders vs two BARb, easy, SPEED=10): **LOSS at t=903s**
+(no units left) — a spawn bug, not a balance read. The map's `mapinfo.lua` defines exactly two starts
+(`[0]=(600,700)`, `[1]=(5500,2500)`) and the script used `startpostype=0` (fixed), so the engine's
+`LoadStartPositionsFromMap` walked teams in order and stopped at the first missing one: team 3 never
+got a start and sat at (0,0), ~900 elmos from our base. Enemy commander on us at minute 0, our lab
+lost at minute 3 and never rebuilt (0 extractors / 0 generators / 0 factories for ten minutes), mutual
+com trade at minute 15; 11 units produced against their 108.
+
+Fix (`1aafc07`): `startpostype=2` (choose-in-game) plus left/right startrect boxes — BAR's
+`game_initial_spawn` then guesses each team inside its own half (infolog: "manual spawning based on
+positions chosen by players in start boxes") and first contact lands minute 3-4 across the map. The
+engine-verified mechanics (fixed reads map starts in order and stops at the first missing; chooseInGame
+falls back to startbox centers) are in README "Looking at a map offline"; `run.sh` now refuses this
+shape before launch (startpos guardrail, `ef49959`).
+
+## First LLM-driven games (2027-01-01, local, `SCENARIO=ai` then duel vs easy, MCP-only bridge)
+
+z drove the sub-commanders as an external MCP client against `scbridge -no-opencode` — no opencode, no
+API key, tools called over `127.0.0.1:7880/mcp` while the game ran. Two games: the 4-minute `ai`
+scenario (defend request at the raid's contact point, `tell_player` lines echoed in-game; `DONE`,
+exit=0) and a 15-minute duel vs easy (**RESULT TIMEOUT** as designed: 182 units produced, first
+contact at 13 min fought at 2.3x their strength, air strikes on their economy; team ended on "push").
+17 successful tool calls across 6 types, zero widget errors, both games clean. What it proves: an
+external agent can be the strategist — the tools, guard bypasses and widget echoes work without
+opencode in the loop.
