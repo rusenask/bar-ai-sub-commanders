@@ -58,9 +58,12 @@ report:
 	go run ./cmd/gamereport $(or $(BATCH),testenv/batch/latest/)
 
 # short player-facing debrief from the same games as `make report`:
-# results, what cost the most, what to try next
+# results, what cost the most, what to try next. A coach-voice model pass runs when an
+# OpenAI-compatible endpoint answers (default: the local one on :8080; LLM_BASE_URL overrides,
+# unset to none) — without it the deterministic note stands. Directory inputs also get a
+# <n>.debrief.md beside each game, and the note is queued for the next game's panel.
 debrief:
-	go run ./cmd/gamereport -debrief $(or $(BATCH),testenv/batch/latest/)
+	LLM_BASE_URL=$${LLM_BASE_URL:-http://127.0.0.1:8080/v1} go run ./cmd/gamereport -debrief $(or $(BATCH),testenv/batch/latest/)
 
 # one game minute by minute (economy, losses / kills by kind, decisions): make timeline GAME=<log> [JSON=1]
 timeline:

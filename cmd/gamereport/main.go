@@ -37,7 +37,7 @@ func main() {
 	benchDesc := flag.String("bench-desc", "strong players' 1v1s (both rated 30+, BAR replays)", "benchmark description")
 	playbookOut := flag.String("playbook-out", "docs/research/pro-playbook.md", "with -bench-from: where to write what strong players build and when")
 	asJSON := flag.Bool("json", false, "print JSON (report, compare, timeline) instead of markdown / text")
-	debrief := flag.Bool("debrief", false, "print a short player-facing debrief (results, what cost the most, what to try next) instead of the full report")
+	debrief := flag.Bool("debrief", false, "print a short player-facing debrief (results, what cost the most, what to try next) instead of the full report; with LLM_BASE_URL set the note gets a coach-voice model pass, directory inputs also get a <n>.debrief.md beside each game and the note is queued for the next game's panel (LuaUI/Config/sc_debrief.txt)")
 	battles := flag.Bool("battles", false, "the games are battles (scenario battle): efficiency per spec")
 	roles := flag.String("roles", "", "directory of data logger JSONL files of team games: players' roles by side size")
 	micro := flag.String("micro", "", "directory of data logger JSONL files: per-kind unit behaviour and doctrine")
@@ -182,7 +182,10 @@ func main() {
 		*title = "Games: " + strings.Join(flag.Args(), ", ")
 	}
 	if *debrief {
-		analysis.Debrief(os.Stdout, *title, games, bench)
+		note := debriefText(*title, games, bench)
+		fmt.Print(note)
+		writeWidgetDebrief(note)
+		writeDebriefNotes(flag.Args(), bench)
 		return
 	}
 	if *asJSON {
@@ -237,6 +240,73 @@ func load(args []string) []*analysis.Game {
 func natural(path string) string {
 	base := strings.TrimSuffix(filepath.Base(path), ".txt")
 	return fmt.Sprintf("%s/%08s", filepath.Dir(path), base)
+}
+
+// debriefText renders the debrief and, when LLM_BASE_URL is set, runs the coach-voice model pass
+// over it. A failed model pass keeps the deterministic note and says so on stderr.
+func debriefText(title string, games []*analysis.Game, bench *analysis.Benchmark) string {
+	var buf strings.Builder
+	analysis.Debrief(&buf, title, games, bench)
+	base, key, model := analysis.DebriefEnv()
+	if base == "" {
+		return buf.String()
+	}
+	out, err := analysis.Reword(base, key, model, buf.String())
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "debrief: model pass skipped:", err)
+		return buf.String()
+	}
+	return out + "\n"
+}
+
+// writeWidgetDebrief queues the note for the next game's panel: the Sub-Commanders widget reads
+// LuaUI/Config/sc_debrief.txt at start-up, echoes it once, then clears it. Only when a BAR write
+// dir is present — otherwise there is no game to show it in.
+func writeWidgetDebrief(note string) {
+	bar := os.Getenv("BAR")
+	if bar == "" {
+		home, _ := os.UserHomeDir()
+		bar = filepath.Join(home, ".local", "state", "Beyond All Reason")
+	}
+	if st, err := os.Stat(bar); err != nil || !st.IsDir() {
+		return
+	}
+	dir := filepath.Join(bar, "LuaUI", "Config")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return
+	}
+	if err := os.WriteFile(filepath.Join(dir, "sc_debrief.txt"), []byte(note), 0o644); err != nil {
+		fmt.Fprintln(os.Stderr, "debrief: widget note not written:", err)
+	}
+}
+
+// writeDebriefNotes writes one <n>.debrief.md beside every game log that came from a directory
+// (single-file inputs are already the note on stdout).
+func writeDebriefNotes(args []string, bench *analysis.Benchmark) {
+	for _, a := range args {
+		st, err := os.Stat(a)
+		if err != nil || !st.IsDir() {
+			continue
+		}
+		files, _ := filepath.Glob(filepath.Join(a, "[0-9]*.txt"))
+		sort.Slice(files, func(i, j int) bool { return natural(files[i]) < natural(files[j]) })
+		for _, f := range files {
+			r, err := os.Open(f)
+			if err != nil {
+				continue
+			}
+			g, err := analysis.ParseGame(strings.TrimSuffix(filepath.Base(f), ".txt"), r)
+			r.Close()
+			if err != nil {
+				fmt.Fprintln(os.Stderr, "debrief: note skipped for", f+":", err)
+				continue
+			}
+			name := strings.TrimSuffix(f, ".txt") + ".debrief.md"
+			if err := os.WriteFile(name, []byte(debriefText(filepath.Base(f), []*analysis.Game{g}, bench)), 0o644); err != nil {
+				fmt.Fprintln(os.Stderr, "debrief: note not written for", f+":", err)
+			}
+		}
+	}
 }
 
 func buildBenchmark(dir, out, desc, playbookOut string) {

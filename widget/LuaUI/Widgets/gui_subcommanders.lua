@@ -11040,6 +11040,26 @@ function widget:Initialize()
 	local _, _, _, _, side = Spring.GetTeamInfo(myTeam)
 	Engine.applyFaction(side)
 	Engine.applyLearned()
+	-- last debrief from `make debrief`: echo it once, then clear the file (BAR redirects widget
+	-- writes under LuaUI/ to the write dir, so this truncates the file VFS.LoadFile read)
+	do
+		local text = VFS.LoadFile("LuaUI/Config/sc_debrief.txt", VFS.RAW)
+		if text and text:match("%S") then
+			local shown = 0
+			for line in text:gmatch("[^\n]+") do
+				shown = shown + 1
+				if shown > 12 then
+					spEcho("Sub-Commanders: (debrief cut short — `make debrief` has the whole note)")
+					break
+				end
+				spEcho(line)
+			end
+			pcall(function()
+				local f = io.open("LuaUI/Config/sc_debrief.txt", "w")
+				if f then f:close() end
+			end)
+		end
+	end
 	if savedConfig then
 		restore(savedConfig.game)
 	end

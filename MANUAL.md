@@ -153,12 +153,20 @@ WIDGET_SRC=$(testenv/arm.sh name <commit>) make test-batch GAMES=6 LABEL=ab-arm
 ```sh
 make report                     # latest batch: results, economy pace vs strong players, findings
 make report BATCH=testenv/batch/<dir>
+make debrief                    # short player-facing note: results, what cost you the most, what to try next
+make debrief BATCH=<dir>        # also writes <n>.debrief.md beside each game and queues the note for
+                                # the next game's panel (LuaUI/Config/sc_debrief.txt, shown once)
 make timeline GAME=<log>        # one game minute by minute (JSON=1 for machine-readable)
 make compare ARMS="testenv/batch/<A> testenv/batch/<B>"   # A/B side by side
 make errors                     # widgets' Lua errors from real games (DAYS=7)
 make benchmarks                 # rebuild strong-players' benchmark from logged replays
 make ref                        # BAR's Lua source at the pinned version, for API lookup
 ```
+
+The debrief gets a coach-voice model pass when an OpenAI-compatible endpoint answers
+(`make debrief` defaults `LLM_BASE_URL` to the local one on `:8080`; `LLM_MODEL` defaults to
+`qwen3.6-35b-a3b`, `LLM_API_KEY` to `sk-local`). Without an endpoint the deterministic note
+stands — nothing fails.
 
 Improvement loop skills for coding agents live in `.claude/skills/` (`improve`, `analyze-games`,
 `ab-test`, …); results go in `docs/research/test-games.md`, durable lessons in
@@ -175,7 +183,7 @@ Improvement loop skills for coding agents live in `.claude/skills/` (`improve`, 
 | `test-game` / `test-batch` | scripted test game(s) |
 | `test-bridge` | test bridge on 17878 (+ opencode on 14517) |
 | `play-vs` | local 1v1 against sub-commanders |
-| `report` / `timeline` / `compare` / `errors` | analysis |
+| `report` / `debrief` / `timeline` / `compare` / `errors` | analysis |
 | `lint` / `test-lua` / `build` | checks: Lua syntax + unit tests, globals/locals, `go vet` |
 | `decider-deploy` / `decider-eval` | optional decision model on a GPU host |
 
