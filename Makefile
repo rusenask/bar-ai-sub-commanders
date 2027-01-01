@@ -2,7 +2,7 @@ BAR_DIR ?= $(HOME)/.local/state/Beyond All Reason
 MODEL ?= node06/glm-5.3-flash
 BAR_REF ?= 8247b61
 
-.PHONY: build install run up down restart logs test-game test-batch test-bridge play-vs report debrief compare track timeline benchmarks test-lua decider-deploy decider-eval ref lint errors
+.PHONY: build install run up down restart logs test-game test-batch test-bridge play-vs report debrief compare track timeline benchmarks test-lua doctor decider-deploy decider-eval ref lint errors
 
 build:
 	go build -o bin/scbridge ./cmd/scbridge
@@ -93,6 +93,12 @@ test-bridge:
 		-v "$(CURDIR)/testenv/records:/app/records" -e SCBRIDGE_RECORD=/app/records/reviews.jsonl \
 		-e SCBRIDGE_ERRORS_LOG=/app/records/widget-errors.jsonl \
 		$(TEST_BRIDGE_ARGS) bar-scbridge:test
+
+# one command, PASS/FAIL on everything a fresh machine needs (DECISIONS.md "Fresh machine
+# checklist"): engine, pinned game, default map, tools, widgets, .env, bridge. Fast — environment
+# only; lint and test-game are the slow follow-ups it prints.
+doctor:
+	scripts/doctor.sh
 
 lint: test-lua
 	luac -p widget/LuaUI/Widgets/*.lua widget/LuaUI/Include/*.lua testenv/LuaUI/Widgets/*.lua
