@@ -71,6 +71,37 @@ if [ -n "$AI_PROFILE" ] || [ -n "$MAP" ]; then
 	sed -e "s/profile=[a-z_]*;/profile=${AI_PROFILE:-hard};/" -e "s/mapname=[^;]*;/mapname=${MAP:-All That Simmers v1.1.1};/" "$1" > "$W/_script_run.txt"
 	SCRIPT="$W/_script_run.txt"
 fi
+# startpos guardrail: a fixed-order game on a map with fewer starts than teams strands the extra
+# teams at (0,0) on top of your base (GameSetup.cpp stops at the first missing map start; cost an
+# hour in the pinewood 2v2). startpostype=2/3 place from startboxes instead, so they skip the check.
+# STARTPOS_CHECK=0 overrides. Skips quietly when 7z or the map file isn't there.
+if [ "${STARTPOS_CHECK:-1}" = 1 ]; then
+	SPT="$(grep -o 'startpostype=[0-9]' "$SCRIPT" | head -1 | cut -d= -f2)"
+	SPT="${SPT:-0}"
+	if [ "$SPT" = 0 ] || [ "$SPT" = 1 ]; then
+		nteams="$(grep -o '\[team[0-9]*\]' "$SCRIPT" | sort -u | wc -l)"
+		mapname="$(grep -o 'mapname=[^;]*' "$SCRIPT" | head -1 | cut -d= -f2-)"
+		norm="$(printf '%s' "$mapname" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9')"
+		mapfile=
+		if [ -n "$norm" ]; then
+			for f in "$BAR/maps/"*.sd7; do
+				[ -e "$f" ] || break
+				fn="$(basename "$f" .sd7 | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9')"
+				[ "$fn" = "$norm" ] && { mapfile="$f"; break; }
+			done
+		fi
+		if [ -n "$mapfile" ] && command -v 7z >/dev/null 2>&1; then
+			nstarts="$(7z e -so "$mapfile" mapinfo.lua 2>/dev/null | grep -o 'startPos' | wc -l)"
+			if [ "$nstarts" -gt 0 ] && [ "$nteams" -gt "$nstarts" ]; then
+				echo "run.sh: map \"$mapname\" defines $nstarts start position(s) but the script has $nteams teams (startpostype=$SPT)" >&2
+				echo "  the extra teams would start at (0,0) on top of your base. Use startpostype=2 with" >&2
+				echo "  startrect boxes (see testenv/script_pinewood2v2.txt), a map with more starts, or" >&2
+				echo "  STARTPOS_CHECK=0 to override." >&2
+				exit 1
+			fi
+		fi
+	fi
+fi
 # WIDGET_SRC=/path/to/Widgets runs another version of the widgets (A/B tests)
 mkdir -p "$W/LuaUI/Widgets" "$W/LuaUI/Include"
 cp "${WIDGET_SRC:-$T/../widget/LuaUI/Widgets}"/gui_subcommanders*.lua "$W/LuaUI/Widgets/"
